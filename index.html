@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operación Antizombi Celular - Escape Room</title>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-color: #161f33;
+            --accent-color: #00ffcc;
+            --danger-color: #ff3366;
+            --text-color: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Efecto de Alarma de Laboratorio */
+        @keyframes parpadeo-alarma {
+            0%, 100% { box-shadow: inset 0 0 20px rgba(0, 255, 204, 0.2); }
+            50% { box-shadow: inset 0 0 40px rgba(255, 51, 102, 0.4); }
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 850px;
+            background-color: var(--panel-color);
+            border: 2px solid var(--accent-color);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 0 25px rgba(0, 255, 204, 0.3);
+            animation: parpadeo-alarma 4s infinite;
+            position: relative;
+        }
+
+        /* Interfaz de Usuario de Estado (HUD) */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #233554;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .hud-item {
+            font-weight: bold;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .cronometro { color: var(--danger-color); font-size: 1.3rem; text-shadow: 0 0 10px rgba(255,51,102,0.5); }
+        .vidas { color: #ff9f43; }
+        .xp { color: #fed330; }
+
+        /* Pantallas del Juego */
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.5s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1, h2, h3 { color: var(--accent-color); margin-top: 0; text-shadow: 0 0 5px rgba(0,255,204,0.3); }
+
+        /* Botones y Opciones */
+        .btn {
+            background-color: transparent;
+            border: 2px solid var(--accent-color);
+            color: var(--accent-color);
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            margin-top: 15px;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+            box-shadow: 0 0 15px var(--accent-color);
+        }
+
+        .options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .option-btn {
+            background-color: #1e2942;
+            border: 1px solid #3b4f74;
+            color: var(--text-color);
+            padding: 15px;
+            text-align: left;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: 0.2s;
+        }
+
+        .option-btn:hover {
+            border-color: var(--accent-color);
+            background-color: #253454;
+        }
+
+        /* Mapa de Progreso */
+        .mapa-progreso {
+            display: flex;
+            justify-content: space-between;
+            background: #0d1527;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #233554;
+            font-size: 0.85rem;
+        }
+
+        .mapa-nodo { color: #576574; font-weight: bold; position: relative; }
+        .mapa-nodo.completado { color: var(--accent-color); }
+        .mapa-nodo.actual { color: #fff; text-shadow: 0 0 8px #fff; text-decoration: underline; }
+
+        /* Inventario */
+        .inventario-box {
+            background-color: #0d1527;
+            border: 1px solid #233554;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .items-list { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+        .badge {
+            background: #253454;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            border: 1px solid var(--accent-color);
+        }
+
+        /* Minijuegos Específicos */
+        .atp-grid { display: flex; gap: 15px; justify-content: center; margin: 20px 0; }
+        .atp-item {
+            font-size: 2.5rem; cursor: pointer; transition: transform 0.2s; user-select: none;
+        }
+        .atp-item:hover { transform: scale(1.3); }
+        .atp-item.collected { opacity: 0.2; pointer-events: none; }
+
+        .sortable-list { display: flex; flex-direction: column; gap: 8px; margin: 20px 0; }
+        .sortable-item {
+            background: #1e2942; border: 1px dashed var(--accent-color);
+            padding: 10px; border-radius: 4px; cursor: move; text-align: center;
+        }
+
+        /* Barra de Vida Jefe */
+        .boss-health-bar {
+            width: 100%; background-color: #233554; height: 25px;
+            border-radius: 5px; overflow: hidden; margin: 15px 0; border: 1px solid var(--danger-color);
+        }
+        .boss-health-fill {
+            width: 100%; height: 100%; background-color: var(--danger-color);
+            transition: width 0.4s ease;
+        }
+
+        /* Certificado */
+        .certificado {
+            border: 4px double var(--accent-color); text-align: center;
+            padding: 40px; background: #0d1527; margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="hud">
+        <div class="hud-item cronometro">⏱️ <span id="time-display">30:00</span></div>
+        <div class="hud-item vidas">❤️ Vidas: <span id="lives-display">3</span></div>
+        <div class="hud-item xp">⭐ XP: <span id="xp-display">0</span></div>
+    </div>
+
+    <div class="mapa-progreso" id="mapa">
+        <span class="mapa-nodo actual" id="node-1">MEMBRANA</span> ➔ 
+        <span class="mapa-nodo" id="node-2">MITOCONDRIA</span> ➔ 
+        <span class="mapa-nodo" id="node-3">RIBOSOMA</span> ➔ 
+        <span class="mapa-nodo" id="node-4">RETÍCULO</span> ➔ 
+        <span class="mapa-nodo" id="node-5">GOLGI</span> ➔ 
+        <span class="mapa-nodo" id="node-6">NÚCLEO</span>
+    </div>
+
+    <div id="screen-intro" class="screen active">
+        <h2>🎬 AÑO 2147: OPERACIÓN ANTIZOMBI CELULAR</h2>
+        <p>Un peligroso virus zombi llamado <strong>NecroCell-X</strong> ha infectado la célula principal del laboratorio de máxima seguridad. Los sistemas de emergencia se han bloqueado.</p>
+        <p>Para escapar con vida y salvar la investigación científica, deberás resolver los enigmas de cada organelo y recolectar los códigos de seguridad.</p>
+        <p>Ingresa tu nombre clave de investigador:</p>
+        <input type="text" id="player-name" placeholder="Ej. Dr. Biocris" style="padding: 10px; width: 80%; max-width: 300px; border-radius: 4px; border: 1px solid var(--accent-color); background: #0d1527; color: white; font-size: 1rem;"><br>
+        <button class="btn" onclick="startGame()">Iniciar Escape Room</button>
+    </div>
+
+    <div id="screen-sala1" class="screen">
+        <h2>🚪 SALA 1: MEMBRANA PLASMÁTICA</h2>
+        <p><strong>Objetivo:</strong> Cruzar la barrera de seguridad de la célula.</p>
+        <p>El panel de la compuerta digital muestra un acertijo grabado:</p>
+        <blockquote><em>"Solo las moléculas que nutren de verdad y atraviesan libremente la bicapa lipídica podrán desbloquear mi acceso."</em></blockquote>
+        <div class="options-container">
+            <button class="option-btn" onclick="checkSala1(false)">🧬 ADN (Demasiado grande e hidrofílico)</button>
+            <button class="option-btn" onclick="checkSala1(false)">🏢 Núcleo (Es una estructura macrocelular)</button>
+            <button class="option-btn" onclick="checkSala1(true)">🍏 Nutrientes y moléculas pequeñas de agua/oxígeno</button>
+        </div>
+    </div>
+
+    <div id="screen-sala2" class="screen">
+        <h2>⚡ SALA 2: MITOCONDRIA</h2>
+        <p>¡Alerta! La energía del sector se ha apagado. Necesitas restaurar el generador celular recolectando 5 unidades de energía libres.</p>
+        <p><strong>Paso 1:</strong> Haz clic sobre las 5 moléculas de ATP dispersas para capturarlas:</p>
+        <div class="atp-grid">
+            <span class="atp-item" onclick="collectATP(this)">⚡</span>
+            <span class="atp-item" onclick="collectATP(this)">⚡</span>
+            <span class="atp-item" onclick="collectATP(this)">⚡</span>
+            <span class="atp-item" onclick="collectATP(this)">⚡</span>
+            <span class="atp-item" onclick="collectATP(this)">⚡</span>
+        </div>
+        <div id="mitocondria-pregunta" style="display:none;">
+            <p><strong>Paso 2:</strong> Para activar el dinamo, responde: ¿Qué proceso metabólico genera masivamente estas moléculas de ATP?</p>
+            <div class="options-container">
+                <button class="option-btn" onclick="checkSala2(true)">🫁 Respiración celular</button>
+                <button class="option-btn" onclick="checkSala2(false)">☀️ Fotosíntesis (Ocurre en células vegetales)</button>
+                <button class="option-btn" onclick="checkSala2(false)">🍷 Fermentación láctica</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-sala3" class="screen">
+        <h2>🧩 SALA 3: RIBOSOMA</h2>
+        <p>El sistema inmunológico requiere un antídoto proteico. Los sintetizadores automáticos están desordenados.</p>
+        <p>Ordena el <strong>Dogma Central de la Biología Molecular</strong> de arriba hacia abajo para saber cómo se fabrica la cura (Escribe los números 1, 2, 3 y 4 según corresponda el orden correcto):</p>
+        
+        <div style="margin: 20px 0; background: #0d1527; padding: 15px; border-radius: 8px;">
+            <label>___ ARNm (Transcripción)</label><br><br>
+            <label>___ Proteína (Estructura final funcional)</label><br><br>
+            <label>___ ADN (Molde original genético)</label><br><br>
+            <label>___ Ribosoma (Maquinaria de traducción)</label>
+        </div>
+        
+        <p>Selecciona la opción con la secuencia correcta:</p>
+        <div class="options-container">
+            <button class="option-btn" onclick="checkSala3(false)">ARNm ➔ ADN ➔ Ribosoma ➔ Proteína</button>
+            <button class="option-btn" onclick="checkSala3(true)">ADN ➔ ARNm ➔ Ribosoma ➔ Proteína</button>
+            <button class="option-btn" onclick="checkSala3(false)">Ribosoma ➔ ADN ➔ ARNm ➔ Proteína</button>
+        </div>
+    </div>
+
+    <div id="screen-sala4" class="screen">
+        <h2>🚚 SALA 4: RETÍCULO ENDOPLASMÁTICO</h2>
+        <p>¡El virus está bloqueando los pasillos! Tienes un <strong>desafío de tiempo crítico</strong> para enviar el antídoto por el canal de transporte intracelular correcto.</p>
+        <p>¿Cuál es la ruta exacta que siguen las proteínas de exportación desde su origen?</p>
+        <div class="options-container">
+            <button class="option-btn" onclick="checkSala4(true)">Ribosoma ➔ Retículo Endoplásmático ➔ Aparato de Golgi</button>
+            <button class="option-btn" onclick="checkSala4(false)">Golgi ➔ Ribosoma ➔ Retículo Endoplásmático</button>
+            <button class="option-btn" onclick="checkSala4(false)">Retículo Endoplásmático ➔ Membrana ➔ Ribosoma</button>
+        </div>
+    </div>
+
+    <div id="screen-sala5" class="screen">
+        <h2>📦 SALA 5: APARATO DE GOLGI</h2>
+        <p>Estás en la central de empaque y distribución. El antídoto debe ser empaquetado correctamente en vesículas para ser secretado al exterior de la célula infectada.</p>
+        <p>¿Qué proceso resume de manera precisa la función del Aparato de Golgi en este punto?</p>
+        <div class="options-container">
+            <button class="option-btn" onclick="checkSala5(true)">Modificación y empaquetamiento de proteínas en vesículas</button>
+            <button class="option-btn" onclick="checkSala5(false)">Duplicación del código genético del antídoto</button>
+            <button class="option-btn" onclick="checkSala5(false)">Lisis y destrucción de componentes obsoletos</button>
+        </div>
+    </div>
+
+    <div id="screen-boss" class="screen">
+        <h2>🧬 SALA FINAL: CONTROL CENTRAL (NÚCLEO)</h2>
+        <p>¡Has ingresado todos los códigos recolectados: <strong>M-21, ATP-45, R-78, RE-92, G-35</strong>! La puerta se cierra detrás de ti. El virus mutante <strong>NecroCell-X</strong> está destruyendo el genoma celular.</p>
+        
+        <div style="text-align: center; margin: 20px 0;">
+            <span style="font-size: 3rem;">👾</span>
+            <h3 style="color: var(--danger-color); margin: 5px 0;">BOSS: NecroCell-X</h3>
+            <div class="boss-health-bar">
+                <div id="boss-health" class="boss-health-fill"></div>
+            </div>
+            <p>Vida del Jefe: <span id="boss-health-text">100%</span></p>
+        </div>
+
+        <div id="boss-question-container">
+            <p id="boss-question-text">Pregunta de Combate...</p>
+            <div class="options-container" id="boss-options">
+                </div>
+        </div>
+    </div>
+
+    <div id="screen-win" class="screen">
+        <div class="certificado">
+            <h1 style="color: #fed330;">💥 ¡NECROCELL-X ELIMINADO!</h1>
+            <p>─────────────────────────────────────────</p>
+            <h2>CERTIFICADO OFICIAL DE BIOMÉDICA</h2>
+            <p>Se reconoce formalmente e internacionalmente a:</p>
+            <h1 id="cert-name" style="color: #fff; text-decoration: underline;">[NOMBRE]</h1>
+            <p>Por completar exitosamente la <strong>"Operación Antizombi Celular"</strong>,<br>resolver los enigmas de los organelos y liberar la zona del laboratorio.</p>
+            <h3>🏆 DEFENSOR CELULAR SUPREMO</h3>
+            <p>─────────────────────────────────────────</p>
+            <p>Puntuación Final: <span id="final-xp" style="color: #fed330; font-weight:bold;">0</span> XP</p>
+            <button class="btn" onclick="location.reload()">Jugar de nuevo</button>
+        </div>
+    </div>
+
+    <div id="screen-gameover" class="screen" style="text-align: center;">
+        <h1 style="color: var(--danger-color); font-size: 3rem;">☣️ MISIÓN FALLIDA</h1>
+        <p>El virus NecroCell-X ha consumido por completo el laboratorio o tu energía biológica ha llegado a cero.</p>
+        <p>Las células zombis se han propagado...</p>
+        <button class="btn" onclick="location.reload()">Reintentar Operación</button>
+    </div>
+
+    <div class="inventario-box">
+        <strong>🎒 Inventario de Campaña:</strong>
+        <div class="items-list" id="inventory-list">
+            <span style="color: #576574; font-style: italic;">Vacío temporalmente</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Variables globales de estado
+    let gameState = {
+        name: "Investigador",
+        lives: 3,
+        xp: 0,
+        timeLeft: 1800, // 30 minutos en segundos
+        inventory: [],
+        atpCollected: 0,
+        currentBossQuestion: 0
+    };
+
+    let timerInterval;
+
+    // Preguntas del Jefe Final
+    const bossQuestions = [
+        {
+            q: "¿Dónde se almacena el ADN en una célula eucariota?",
+            options: ["En el Núcleo celular", "En el Citoplasma libre", "En el Aparato de Golgi"],
+            correct: 0
+        },
+        {
+            q: "¿Qué organelo es el encargado directo de producir energía (ATP)?",
+            options: ["El Lisosoma", "La Mitocondria", "El Ribosoma"],
+            correct: 1
+        },
+        {
+            q: "¿Quién fabrica las proteínas usando las instrucciones del ARN?",
+            options: ["El Ribosoma", "La Membrana", "Los Vacuolas"],
+            correct: 0
+        },
+        {
+            q: "¿Qué estructura transporta y procesa inicialmente las proteínas fabricadas?",
+            options: ["El Núcleo", "El Retículo Endoplasmático", "La Pared Celular"],
+            correct: 1
+        },
+        {
+            q: "¿Quién se encarga de clasificar, empaquetar y distribuir las proteínas dentro de vesículas?",
+            options: ["La Mitocondria", "El Aparato de Golgi", "Los Centriolos"],
+            correct: 1
+        }
+    ];
+
+    function updateHUD() {
+        document.getElementById('lives-display').innerText = gameState.lives;
+        document.getElementById('xp-display').innerText = gameState.xp;
+        
+        // Formatear tiempo mm:ss
+        let minutes = Math.floor(gameState.timeLeft / 60);
+        let seconds = gameState.timeLeft % 60;
+        document.getElementById('time-display').innerText = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+        // Renderizar inventario
+        const invContainer = document.getElementById('inventory-list');
+        if(gameState.inventory.length === 0) {
+            invContainer.innerHTML = '<span style="color: #576574; font-style: italic;">Vacío temporalmente</span>';
+        } else {
+            invContainer.innerHTML = gameState.inventory.map(item => `<span class="badge">${item}</span>`).join(' ');
+        }
+
+        // Condición de derrota por vidas
+        if(gameState.lives <= 0) {
+            endGame(false);
+        }
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            gameState.timeLeft--;
+            updateHUD();
+            if(gameState.timeLeft <= 0) {
+                endGame(false);
+            }
+        }, 1000);
+    }
+
+    function changeScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function updateMap(activeNodeIndex) {
+        document.querySelectorAll('.mapa-nodo').forEach((node, idx) => {
+            node.classList.remove('actual', 'completado');
+            if(idx < activeNodeIndex) node.classList.add('completado');
+            if(idx === activeNodeIndex) node.classList.add('actual');
+        });
+    }
+
+    // --- LÓGICA DE JUEGO ---
+
+    function startGame() {
+        const nameInput = document.getElementById('player-name').value;
+        if(nameInput.trim() !== "") gameState.name = nameInput;
+        
+        startTimer();
+        changeScreen('screen-sala1');
+        updateHUD();
+    }
+
+    function incorrectAnswer() {
+        gameState.lives--;
+        gameState.xp = Math.max(0, gameState.xp - 50);
+        alert("❌ ¡Respuesta incorrecta! El virus daña tus defensas biológicas (-1 Vida, -50 XP)");
+        updateHUD();
+    }
+
+    // SALA 1
+    function checkSala1(isCorrect) {
+        if(isCorrect) {
+            gameState.xp += 100;
+            gameState.inventory.push("🍏 Nutriente Esencial (M-21)");
+            alert("¡Correcto! La membrana plasmática te permite el paso. Código M-21 guardado.");
+            updateMap(1);
+            updateHUD();
+            changeScreen('screen-sala2');
+        } else {
+            incorrectAnswer();
+        }
+    }
+
+    // SALA 2
+    function collectATP(element) {
+        if(!element.classList.contains('collected')) {
+            element.classList.add('collected');
+            gameState.atpCollected++;
+            if(gameState.atpCollected === 5) {
+                document.getElementById('mitocondria-pregunta').style.display = 'block';
+            }
+        }
+    }
+
+    function checkSala2(isCorrect) {
+        if(isCorrect) {
+            gameState.xp += 200;
+            gameState.inventory.push("⚡ Batería Energética (ATP-45)");
+            alert("¡Generador reactivado! La respiración celular mitocondrial está al 100%. Código ATP-45 obtenido.");
+            updateMap(2);
+            updateHUD();
+            changeScreen('screen-sala3');
+        } else {
+            incorrectAnswer();
+        }
+    }
+
+    // SALA 3
+    function checkSala3(isCorrect) {
+        if(isCorrect) {
+            gameState.xp += 300;
+            gameState.inventory.push("🧩 Antídoto Parcial (R-78)");
+            alert("¡Perfecto! Los ribosomas han traducido la cadena correctamente. Código R-78 asegurado.");
+            updateMap(3);
+            updateHUD();
+            changeScreen('screen-sala4');
+        } else {
+            incorrectAnswer();
+        }
+    }
+
+    // SALA 4
+    function checkSala4(isCorrect) {
+        if(isCorrect) {
+            gameState.xp += 400;
+            gameState.inventory.push("🏅 Insignia Mensajero Celular (RE-92)");
+            alert("¡Ruta de exportación perfecta! El retículo endoplásmático rugoso movilizó la carga a tiempo. Código RE-92 copiado.");
+            updateMap(4);
+            updateHUD();
+            changeScreen('screen-sala5');
+        } else {
+            incorrectAnswer();
+        }
+    }
+
+    // SALA 5
+    function checkSala5(isCorrect) {
+        if(isCorrect) {
+            gameState.xp += 500;
+            gameState.inventory.push("🏅 Maestro Empaquetador (G-35)");
+            alert("¡Proteínas listas y empaquetadas en vesículas de secreción! Código G-35 extraído.");
+            updateMap(5);
+            updateHUD();
+            loadBossQuestion();
+            changeScreen('screen-boss');
+        } else {
+            incorrectAnswer();
+        }
+    }
+
+    // BOSS BATTLE (NÚCLEO)
+    function loadBossQuestion() {
+        if(gameState.currentBossQuestion >= bossQuestions.length) {
+            endGame(true);
+            return;
+        }
+
+        const currentQ = bossQuestions[gameState.currentBossQuestion];
+        document.getElementById('boss-question-text').innerText = `Ataque ${gameState.currentBossQuestion + 1}: ${currentQ.q}`;
+        
+        const optionsContainer = document.getElementById('boss-options');
+        optionsContainer.innerHTML = "";
+        
+        currentQ.options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkBossAnswer(idx === currentQ.correct);
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    function checkBossAnswer(isCorrect) {
+        if(isCorrect) {
+            gameState.currentBossQuestion++;
+            let bossLifeLeft = 100 - (gameState.currentBossQuestion * 20);
+            document.getElementById('boss-health').style.width = bossLifeLeft + '%';
+            document.getElementById('boss-health-text').innerText = bossLifeLeft + '%';
+            gameState.xp += 150;
+            alert("💥 ¡Golpe directo al genoma de NecroCell-X! El virus pierde un 20% de integridad.");
+            updateHUD();
+            loadBossQuestion();
+        } else {
+            incorrectAnswer();
+        }
+    }
+
+    // CONCLUSIÓN DEL JUEGO
+    function endGame(isWin) {
+        clearInterval(timerInterval);
+        if(isWin) {
+            document.getElementById('cert-name').innerText = gameState.name.toUpperCase();
+            document.getElementById('final-xp').innerText = gameState.xp;
+            changeScreen('screen-win');
+        } else {
+            changeScreen('screen-gameover');
+        }
+    }
+</script>
+
+</body>
+</html>
